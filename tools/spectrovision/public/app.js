@@ -16,7 +16,6 @@ const state = {
   error: null,
   dirty: false,        // an open editor has unsaved keystrokes
   lastFlash: 0,
-  archiveOpen: false,  // the archived list in the specs dock
 }
 
 const $ = (sel) => document.querySelector(sel)
@@ -113,11 +112,10 @@ function editable (it) { return !runLive() && !frozen(it) }
 // Why the edit affordances are gone, in the words the server would use.
 function lockNote (it) {
   if (runLive()) {
-    return `◐ loop.sh is running (pid ${state.data.run.pid}) — a comment is the only edit that lands until it stops.
-      Everything else is reverted mid-iteration and recorded as a failed attempt against the agent.`
+    return '◐ loop.sh is running. Only comments are open until it stops.'
   }
   if (frozen(it)) {
-    return `✔ ${esc(it.id)} is ${it.status} — its fields and ticket body are the agent's record now. Comment on it instead.`
+    return `✔ ${it.status === 'done' ? 'Done' : 'Claimed'} issues are read-only. Comment instead.`
   }
   return ''
 }
@@ -151,8 +149,8 @@ function connect () {
 // -------------------------------------------------------------- routing
 
 function readHash () {
-  // Split before decoding: an archived slug is `archive%2F<slug>`, one part.
-  const parts = location.hash.replace(/^#/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''))
+  const parts = h.split('/').filter(Boolean)
   if (!parts.length) return
   state.slug = parts[0]
   const rest = parts.slice(1)
@@ -294,7 +292,7 @@ function renderRail () {
       <span class="st-${st}">${st === 'claimed' ? '<span class="spin">◐</span>' : STATUS_GLYPH[st]}</span>
       <span class="num">${String(i + 1).padStart(2, '0')}</span>
       <span class="nm" title="${esc(it.title)}">${esc(it.id)}${failed ? ' <span class="st-failed">⚑</span>' : ''}${it.id === next ? ' <span class="next-tag" title="what loop.sh picks next — first issue not done with every blocker done">next</span>' : ''}</span>
-      ${idle ? `<span class="reorder">${i > 0 ? `<button data-move="${esc(it.id)}:-1" title="move up — array order is priority order">▲</button>` : ''}${i < last ? `<button data-move="${esc(it.id)}:1" title="move down">▼</button>` : ''}</span>` : ''}
+      ${idle ? `<span class="reorder">${i > 0 ? `<button data-move="${esc(it.id)}:-1" title="move up">▲</button>` : ''}${i < last ? `<button data-move="${esc(it.id)}:1" title="move down">▼</button>` : ''}</span>` : ''}
     </div>`
   }).join('') +
     (runLive() ? '' : '<div class="issue-row" data-new="1"><span class="st-ready">＋</span><span class="num"></span><span class="nm">new issue</span></div>')
@@ -322,41 +320,23 @@ function renderDock () {
   $('#dock').innerHTML = tabs + (state.dock === 'specs' ? specBrowser() : dockDetail())
 }
 
-function specCard (s) {
-  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0
-  const live = s.run && s.run.running
-  return `<div class="spec-card ${s.slug === state.slug ? 'on' : ''}" data-spec="${esc(s.slug)}">
-    <div class="spec-top">
-      <span class="spec-name">${esc(s.slug)}</span>
-      ${live ? '<span class="live-dot" title="loop.sh running"></span>' : ''}
-    </div>
-    <div class="spec-title">${esc(s.broken ? 'spec.json will not parse' : s.title)}</div>
-    <div class="bar mini"><div class="fill" style="width:${pct}%"></div></div>
-    <div class="spec-meta">${s.done}/${s.total} done${s.claimed ? ` · ${s.claimed} claimed` : ''} · ${relTime(s.mtime)}</div>
-  </div>`
-}
-
-function archiveRow (s) {
-  const name = s.slug.replace(/^archive\//, '')
-  const when = s.finished || s.mtime
-  return `<div class="arch-row ${s.slug === state.slug ? 'on' : ''}" data-spec="${esc(s.slug)}" title="${esc(s.title)}">
-    <span class="arch-name">${esc(name)}</span>
-    <span class="arch-when">${when ? new Date(when).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}</span>
-  </div>`
-}
-
 function specBrowser () {
-  const all = state.data.specs || []
-  const live = all.filter((s) => !s.archived)
-  const archived = all.filter((s) => s.archived).sort((a, b) => (b.finished || b.mtime) - (a.finished || a.mtime))
-  const open = state.archiveOpen || archived.some((s) => s.slug === state.slug)
+  const specs = (state.data.specs || [])
   return `<div class="dock-body">
     <div class="dock-head">${esc(state.data.specsDir)}</div>
-    ${live.map(specCard).join('')}
-    ${archived.length ? `<button class="arch-head ${open ? 'open' : ''}" data-archive-toggle>
-      <span class="arch-caret">▸</span>archived<span class="arch-count">${archived.length}</span>
-    </button>
-    ${open ? `<div class="arch-list">${archived.map(archiveRow).join('')}</div>` : ''}` : ''}
+    ${specs.map((s) => {
+      const pct = s.total ? Math.round((s.done / s.total) * 100) : 0
+      const live = s.run && s.run.running
+      return `<div class="spec-card ${s.slug === state.slug ? 'on' : ''}" data-spec="${esc(s.slug)}">
+        <div class="spec-top">
+          <span class="spec-name">${esc(s.slug)}</span>
+          ${live ? '<span class="live-dot" title="loop.sh running"></span>' : ''}
+        </div>
+        <div class="spec-title">${esc(s.broken ? 'spec.json will not parse' : s.title)}</div>
+        <div class="bar mini"><div class="fill" style="width:${pct}%"></div></div>
+        <div class="spec-meta">${s.done}/${s.total} done${s.claimed ? ` · ${s.claimed} claimed` : ''} · ${relTime(s.mtime)}</div>
+      </div>`
+    }).join('')}
   </div>`
 }
 
@@ -370,7 +350,6 @@ function dockDetail () {
       <section class="card"><h2>this spec</h2>
         <div class="chips">${STATUSES.filter((s) => counts[s])
           .map((s) => `<span class="pill ${s}">${STATUS_GLYPH[s]} ${counts[s]} ${s}</span>`).join('')}</div>
-        <div class="dim" style="margin-top:8px">${esc(state.data.dir)}</div>
       </section>
       ${spec.verification && spec.verification.length ? `<section class="card"><h2>verification</h2>
         <ul class="plain verify">${spec.verification.map((v) => `<li><code class="inline">${esc(v)}</code></li>`).join('')}</ul>
@@ -391,11 +370,11 @@ function dockDetail () {
     .map((x) => `<span class="chip" data-issue="${esc(x.id)}"><span class="st-${effStatus(x)}">${STATUS_GLYPH[effStatus(x)]}</span>${esc(x.id)}</span>`).join('')
 
   return `<div class="dock-body">
-    <section class="card"><h2>blocked by</h2><div class="chips">${blockers || '<span class="empty">nothing</span>'}</div></section>
+    ${blockers ? `<section class="card"><h2>blocked by</h2><div class="chips">${blockers}</div></section>` : ''}
     ${blocks ? `<section class="card"><h2>blocks</h2><div class="chips">${blocks}</div></section>` : ''}
-    ${it.files && it.files.length ? `<section class="card"><h2>files in play</h2>
+    ${it.files && it.files.length ? `<section class="card"><h2>files</h2>
       <ul class="plain files">${it.files.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></section>` : ''}
-    ${it.verification && it.verification.length ? `<section class="card"><h2>extra verification</h2>
+    ${it.verification && it.verification.length ? `<section class="card"><h2>verification</h2>
       <ul class="plain verify">${it.verification.map((v) => `<li><code class="inline">${esc(v)}</code></li>`).join('')}</ul></section>` : ''}
     ${it.claim_sha ? `<section class="card"><h2>claimed from</h2>${commitBlock(it.claim_sha)}</section>` : ''}
     ${led.map((l) => `<section class="card"><h2>delivered</h2>
@@ -430,15 +409,14 @@ function renderOverview () {
     <div class="issue-head">
       <div>
         <h1 class="view">${esc(spec.title || spec.slug)}</h1>
-        <div class="subhead">${esc(spec.slug || d.slug)} · schema v${esc(spec.schema_version || '?')} · ${list.length} issues${d.repo ? ` · ${esc(d.repo)}` : ''}</div>
+        ${d.repo ? `<div class="subhead">${esc(d.repo)}</div>` : ''}
       </div>
-      <div class="chips">${runLive() ? '' : `<button class="chip" data-act="${editing ? 'cancel-meta' : 'edit-meta'}">${editing ? 'cancel' : 'edit spec fields'}</button>`}</div>
+      <div class="chips">${runLive() ? '' : `<button class="chip" data-act="${editing ? 'cancel-meta' : 'edit-meta'}">${editing ? 'cancel' : 'edit'}</button>`}</div>
     </div>
 
     <div class="chips" style="margin-bottom:16px">
       ${STATUSES.filter((s) => counts[s]).map((s) =>
         `<span class="pill ${s}">${STATUS_GLYPH[s]} ${counts[s]} ${s}</span>`).join('')}
-      ${d.run && d.run.running ? `<span class="pill claimed">● loop pid ${d.run.pid}</span>` : ''}
       ${nextUp() ? `<span class="pill ready" title="what loop.sh picks next — first issue not done with every blocker done">▸ next: ${esc(nextUp())}</span>` : ''}
     </div>
 
@@ -455,18 +433,18 @@ function renderOverview () {
 function metaForm (spec) {
   const lines = (a) => esc((a || []).join('\n'))
   return `<section class="card editing">
-    <h2>edit spec fields · writes spec.json</h2>
+    <h2>edit spec</h2>
     <div class="form">
       <label class="wide">title<input data-m="title" value="${esc(spec.title || '')}"></label>
       <label class="wide">summary<textarea data-m="summary" style="height:16vh">${esc(spec.summary || '')}</textarea></label>
-      <label class="wide">invariants <span class="dim">— one per line</span>
-        <textarea data-m="invariants">${lines(spec.invariants)}</textarea></label>
-      <label class="wide">out of scope <span class="dim">— one per line</span>
-        <textarea data-m="out_of_scope">${lines(spec.out_of_scope)}</textarea></label>
-      <label class="wide">open questions <span class="dim">— one per line</span>
-        <textarea data-m="open_questions">${lines(spec.open_questions)}</textarea></label>
-      <label class="wide">verification <span class="dim">— one command per line, run after every DONE</span>
-        <textarea data-m="verification">${lines(spec.verification)}</textarea></label>
+      <label class="wide">invariants
+        <textarea data-m="invariants" placeholder="one per line">${lines(spec.invariants)}</textarea></label>
+      <label class="wide">out of scope
+        <textarea data-m="out_of_scope" placeholder="one per line">${lines(spec.out_of_scope)}</textarea></label>
+      <label class="wide">open questions
+        <textarea data-m="open_questions" placeholder="one per line">${lines(spec.open_questions)}</textarea></label>
+      <label class="wide">verification
+        <textarea data-m="verification" placeholder="one command per line">${lines(spec.verification)}</textarea></label>
     </div>
     <div class="row-actions">
       <button class="chip" data-act="save-meta">save <kbd>⌘⏎</kbd></button>
@@ -531,7 +509,7 @@ function renderIssue () {
       </div>`).join('') || '<p class="empty">none</p>'}
     </section>
 
-    ${body != null ? `<section class="card"><h2>ticket body — ${esc(it.body)}
+    ${body != null ? `<section class="card"><h2>ticket body
         ${editable(it) ? '<button class="chip" data-act="edit-body" style="float:right;text-transform:none;letter-spacing:0">edit</button>' : ''}</h2>
       ${state.editingBody === true && editable(it)
         ? `<textarea class="editor" data-body-editor style="height:52vh">${esc(body)}</textarea>
@@ -540,12 +518,12 @@ function renderIssue () {
         : `<div class="md">${md(body)}</div>`}
     </section>` : ''}
 
-    <section class="card"><h2>comment · lands in the agent's next context</h2>
-      <textarea class="editor" id="comment-box" data-for="${esc(it.id)}" placeholder="Feedback for the next iteration. Appended under ## Comments in ${esc(it.body || 'the ticket body')}, which loop.sh replays into the prompt."></textarea>
+    <section class="card"><h2>comment</h2>
+      <textarea class="editor" id="comment-box" data-for="${esc(it.id)}" placeholder="Appends to ## Comments in ${esc(it.body || `issues/${it.id}.md`)}"></textarea>
       <div class="row-actions"><button class="chip" data-act="comment">append comment <kbd>⌘⏎</kbd></button></div>
     </section>
 
-    ${atts.length ? `<section class="card"><h2>failed attempts — replayed into the next prompt</h2>
+    ${atts.length ? `<section class="card"><h2>failed attempts</h2>
       ${atts.map((a, i) => `<details class="fold" data-fold="att-${esc(it.id)}-${i}"><summary>
           <span class="st-failed">✖</span> ${esc(a.reason || 'failed')} <span class="dim">${esc(a.at || '')}</span></summary>
         <div class="fold-body"><div class="md">${md(a.detail || '')}</div>
@@ -570,7 +548,7 @@ function commitBlock (sha) {
 function editForm (it) {
   const others = issues().filter((x) => x.id !== it.id)
   return `<section class="card editing">
-    <h2>edit issue · writes spec.json</h2>
+    <h2>edit issue</h2>
     <div class="form">
       <label>id<input data-f="id" value="${esc(it.id)}"></label>
       <label>title<input data-f="title" value="${esc(it.title || '')}"></label>
@@ -582,12 +560,12 @@ function editForm (it) {
       <label class="wide">blocked_by<div class="chips">${others.map((o) => `<label class="chipbox">
         <input type="checkbox" data-dep="${esc(o.id)}" ${(it.blocked_by || []).includes(o.id) ? 'checked' : ''}> ${esc(o.id)}
       </label>`).join('') || '<span class="empty">no other issues</span>'}</div></label>
-      <label class="wide">criteria <span class="dim">— one per line</span>
-        <textarea data-f="criteria" style="height:26vh">${esc((it.criteria || []).join('\n'))}</textarea></label>
-      <label>files <span class="dim">— one per line</span>
-        <textarea data-f="files">${esc((it.files || []).join('\n'))}</textarea></label>
-      <label>verification <span class="dim">— one per line</span>
-        <textarea data-f="verification">${esc((it.verification || []).join('\n'))}</textarea></label>
+      <label class="wide">criteria
+        <textarea data-f="criteria" placeholder="one per line" style="height:26vh">${esc((it.criteria || []).join('\n'))}</textarea></label>
+      <label>files
+        <textarea data-f="files" placeholder="one per line">${esc((it.files || []).join('\n'))}</textarea></label>
+      <label>verification
+        <textarea data-f="verification" placeholder="one command per line">${esc((it.verification || []).join('\n'))}</textarea></label>
     </div>
     <div class="row-actions">
       <button class="chip" data-act="save">save <kbd>⌘⏎</kbd></button>
@@ -599,7 +577,6 @@ function editForm (it) {
 
 function renderGraphView () {
   main().innerHTML = `<h1 class="view">Dependency graph</h1>
-    <div class="subhead">columns are longest-path depth; edges a longer path already implies are hidden</div>
     <div id="graphwrap">${renderGraph(issues(), effStatus, state.issueId)}</div>
     <div class="legend">${STATUSES.map((s) =>
       `<span class="st-${s}">${STATUS_GLYPH[s]} <b>${s}</b></span>`).join('')}</div>`
@@ -609,7 +586,7 @@ function renderDoc (name, content, key, mtime) {
   const editing = state.editingBody === key
   main().innerHTML = `<div class="issue-head">
       <div><h1 class="view">${esc(name)}</h1>
-      <div class="subhead">${content ? `${content.split('\n').length} lines · ${relTime(mtime)}` : 'missing'}</div></div>
+      <div class="subhead">${content ? relTime(mtime) : 'missing'}</div></div>
       <div class="chips">
         ${runLive() ? '' : `<button class="chip" data-act="${editing ? 'cancel-doc' : 'edit-doc'}" data-doc="${key}">${editing ? 'cancel' : 'edit'}</button>`}
         ${editing && !runLive() ? `<button class="chip" data-act="save-doc" data-doc="${key}">save <kbd>⌘⏎</kbd></button>` : ''}
@@ -624,7 +601,6 @@ function renderDoc (name, content, key, mtime) {
 function renderLedger () {
   const led = (state.data.spec && state.data.spec.ledger) || []
   main().innerHTML = `<h1 class="view">Ledger</h1>
-    <div class="subhead">what each finished issue promised, and the commit it left behind</div>
     ${led.length ? led.map((l) => `<div class="ledger-item">
       <div><a href="${href('issue', l.id)}">${esc(l.id)}</a> <span class="when">${esc(l.at || '')}</span></div>
       <div class="md">${md(l.outcome || '')}</div>
@@ -635,11 +611,10 @@ function renderLedger () {
 function renderAttempts () {
   const logs = state.data.attempts || []
   main().innerHTML = `<h1 class="view">Attempt logs</h1>
-    <div class="subhead">full verification output for failed attempts — the prompt only ever sees a 3-line tail</div>
     ${logs.length ? logs.map((a) => `<details class="fold" data-fold="log-${esc(a.name)}" data-log="${esc(a.name)}"><summary>
         <span class="st-failed">⚑</span> ${esc(a.name)} <span class="dim">${(a.bytes / 1024).toFixed(1)} KB · ${relTime(a.mtime)}</span></summary>
       <div class="fold-body"><pre class="block log">loading…</pre></div></details>`).join('')
-      : '<p class="empty">no failed attempts on disk</p>'}`
+      : '<p class="empty">no failed attempts</p>'}`
 }
 
 // ------------------------------------------------------------- actions
@@ -727,8 +702,8 @@ function newIssue () {
   const wrap = document.createElement('div')
   wrap.id = 'palette'
   wrap.innerHTML = `<div class="pal-box">
-    <input id="pal-input" placeholder="new issue id (kebab-case) — ⏎ creates, esc cancels" autocomplete="off" spellcheck="false">
-    <div class="pal-help">appends a ready issue to the end of the array and creates issues/&lt;id&gt;.md</div>
+    <input id="pal-input" placeholder="new issue id (kebab-case)" autocomplete="off" spellcheck="false">
+    <div class="pal-help">creates issues/&lt;id&gt;.md</div>
   </div>`
   document.body.appendChild(wrap)
   const input = $('#pal-input')
@@ -748,9 +723,8 @@ function newIssue () {
 }
 
 document.addEventListener('click', async (e) => {
-  const specEl = e.target.closest('[data-spec]')
-  if (specEl) { goSpec(specEl.dataset.spec); return }
-  if (e.target.closest('[data-archive-toggle]')) { state.archiveOpen = !state.archiveOpen; renderDock(); return }
+  const specCard = e.target.closest('[data-spec]')
+  if (specCard) { goSpec(specCard.dataset.spec); return }
   const dockTab = e.target.closest('[data-dock]')
   if (dockTab) { state.dock = dockTab.dataset.dock; renderDock(); return }
   const mv = e.target.closest('[data-move]')
@@ -858,7 +832,7 @@ function paletteItems () {
   }
   for (const s of state.data.specs || []) {
     if (s.slug === state.slug) continue
-    items.push({ label: `spec: ${s.slug}`, hint: s.archived ? 'archived' : `${s.done}/${s.total}`, hash: `#${encodeURIComponent(s.slug)}/overview` })
+    items.push({ label: `spec: ${s.slug}`, hint: `${s.done}/${s.total}`, hash: `#${encodeURIComponent(s.slug)}/overview` })
   }
   return items
 }
@@ -905,7 +879,7 @@ function closePalette () { const p = $('#palette'); if (p) p.remove() }
 $('#killrun').addEventListener('click', async () => {
   const d = state.data
   if (!(d && d.run && d.run.running)) return
-  if (!confirm(`Kill loop.sh (pid ${d.run.pid})?\n\nThis is Ctrl-C to its process group: the in-flight iteration dies with it and may leave uncommitted work in the repo — the next run's prompt calls that out and carries on.`)) return
+  if (!confirm(`Kill loop.sh (pid ${d.run.pid})?\n\nThe current iteration stops and may leave uncommitted work in the repo.`)) return
   try { await post('/api/run/kill', {}) } catch { /* the stamp already shows why */ }
   // The group takes a beat to die; re-check once the dust settles.
   setTimeout(load, 1500)
