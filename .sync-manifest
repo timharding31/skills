@@ -1,0 +1,22 @@
+# Paths synced both ways between each ~/.claude and this repo (see skills/sync-setups).
+# A leading ! marks a path whose copies differ on purpose; sync skips it.
+scripts/loop.sh
+skills/archive-specs
+skills/codify
+skills/correct
+skills/deslop
+skills/gestures
+skills/handoff
+skills/improve-claude-md
+skills/narrow-react-prop-types
+skills/prune-tests
+skills/recall
+skills/remember
+skills/show-me
+skills/sync-setups
+skills/to-issues
+skills/to-spec
+skills/why
+tools/spectrovision
+!skills/grill-me
+!skills/improve-codebase-architecture
