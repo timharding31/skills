@@ -22,6 +22,7 @@ LOCAL = Path(os.environ.get("SYNC_LOCAL", "~/.claude")).expanduser()
 PUBLIC = Path(os.environ.get("SYNC_PUBLIC", "~/personal/skills")).expanduser()
 STATE = LOCAL / ".sync-state.json"
 MANIFEST = PUBLIC / ".sync-manifest"
+PUBLIC_REMOTE = os.environ.get("SYNC_PUBLIC_REMOTE", "timharding31/skills")
 ROOTS = ("skills", "tools", "scripts")
 JUNK = {".claude", "node_modules", ".DS_Store", "__pycache__", ".trash", "synced"}
 
@@ -141,9 +142,14 @@ def copy(src_root, dst_root, path):
         dst.unlink()
 
 
+def is_public_clone(repo):
+    r = git(repo, "remote", "get-url", "origin", check=False)
+    return r.returncode == 0 and PUBLIC_REMOTE in r.stdout
+
+
 def cmd_status():
-    if LOCAL.resolve() == PUBLIC.resolve():
-        print(json.dumps({"same_tree": True}))
+    if LOCAL.resolve() == PUBLIC.resolve() or is_public_clone(LOCAL):
+        print(json.dumps({"same_tree": True, "local": repo_report(LOCAL)}, indent=2))
         return
     state = load_state()
     sha = state.get("public_sha")

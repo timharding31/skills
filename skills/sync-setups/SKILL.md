@@ -6,7 +6,12 @@ user_invocable: true
 
 # Sync setups
 
-Tim keeps two Claude Code setups. Each one has a user scope at `~/.claude`, and both share content through the public repo `timharding31/skills`, which is cloned at `~/personal/skills`. `SYNC_LOCAL` and `SYNC_PUBLIC` override those paths. Content moves in both directions: a change made in either user scope goes into the public repo, and from there into the other setup.
+Tim keeps two Claude Code setups that share content through the public repo `timharding31/skills`:
+
+- At home, `~/.claude` is a clone of the public repo, so a sync is a pull and a push.
+- At work, `~/.claude` is a separate git repo, and the public repo is cloned at `~/personal/skills`. A sync copies files between the two trees.
+
+`SYNC_LOCAL`, `SYNC_PUBLIC`, and `SYNC_PUBLIC_REMOTE` override those paths and the remote. A change made in either setup goes into the public repo, and from there into the other setup.
 
 The script is `scripts/sync.py`. It decides the direction for each file with a three-way compare. The base is the public commit recorded in `~/.claude/.sync-state.json` by the last `mark`:
 
@@ -17,11 +22,16 @@ The script is `scripts/sync.py`. It decides the direction for each file with a t
 
 `.sync-manifest` in the public repo lists the shared paths, one per line. A line starting with `!` marks a path whose two copies differ on purpose. The script never syncs those paths. Paths that one setup keeps to itself (employer-specific skills at work, for example) go in the `ignore` list in that machine's `.sync-state.json`. That list never reaches the public repo.
 
+When a whole item is missing on one side, the script copies it from the other side. It never infers that a whole item was deleted. To delete a shared item, delete it on both sides and remove its line from the manifest. Deleting a single file inside a shared item syncs normally.
+
 `~/.claude/skills` and `~/personal` are outside the sandbox's write allowlist. Run `apply`, `take`, `mark`, and git commands in either repo with the sandbox disabled.
 
 ## Steps
 
-1. Run `python3 scripts/sync.py status`. If it prints `same_tree`, the user scope is the public clone and there is nothing to sync. Stop.
+1. Run `python3 scripts/sync.py status`. If it prints `same_tree`, `~/.claude` is itself a clone of the public repo (the home setup), and syncing is plain git on that one repo:
+   - If it is `behind`, run `git -C ~/.claude pull --ff-only`. If it has diverged, stop and ask.
+   - If it has `dirty` entries, run the privacy check in step 6 on them, commit them, and push with `gp`.
+   - Report what came in and what went out, then stop.
 2. Check both repo tips in the report.
    - `fetch_ok: false`: say which remote failed, and continue with the local state.
    - The public clone is `behind`: run `git -C ~/personal/skills pull --ff-only` and re-run status. If it has diverged, stop and ask.
