@@ -112,7 +112,7 @@ Only closing issues follow the reviews: prune-tests, deslop, react-doctor when Â
     "body": "issues/correctness-review.md",
     "model": "opus",
     "criteria": [
-      "Every behavior change in the diff fixes a defect or an unmet requirement in this effort's work, and the diff adds or extends a test that covers it",
+      "Every behavior change in the diff fixes a defect or an unmet requirement in this effort's work, and the diff adds or extends a test that covers it or, where no test can reach the defect, a code comment at the fix that states the failure it prevents",
       "No new features and no restructuring beyond what a fix needs",
       "An existing test assertion changes only where it asserted the defect being fixed; none is skipped, loosened or deleted"
     ]

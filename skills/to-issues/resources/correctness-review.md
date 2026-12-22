@@ -49,7 +49,7 @@ A finding is proven when you reproduced it or traced every step. If a step rests
 
 ## 4. Fix
 
-- For each proven defect, commit the smallest fix at the root cause together with a test that fails without it. Name `correctness-review` in the message. For a missing test, commit the test and check that it fails when you break the code it covers.
+- For each proven defect, commit the smallest fix at the root cause together with a test that fails without it. When no test can reach the defect (section 3), put a code comment at the fix that states the failure it prevents, and record the trace under `## Comments`. Name `correctness-review` in the message. For a missing test, commit the test and check that it fails when you break the code it covers.
 - Never leave a proven defect because fixing it changes behavior. Changing wrong behavior is this issue's job.
 - Don't restructure code or add features. If a fix needs a redesign or a product decision, record it instead. Report BLOCKED only when shipping without it would lose data, expose data or break something users have today.
 - When all the fixes are in, review the combined fix diff once with this same rubric. Fix what that finds, then stop. Don't loop until the review comes back clean.
@@ -58,6 +58,6 @@ A finding is proven when you reproduced it or traced every step. If a step rests
 
 Under this issue's `## Comments`, list:
 
-- **Fixed:** the defect, how it was proven, and the test.
+- **Fixed:** the defect, how it was proven, and the test, or why no test can reach it.
 - **Unproven or left:** the risk, the check that would settle it, and why it wasn't fixed. The ship issue copies these into the PR or MR.
 - **Dropped:** how many findings you dropped, and the main reasons.
