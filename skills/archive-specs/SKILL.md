@@ -16,7 +16,7 @@ Run from the repo that has `./specs/<slug>/spec.json`. SpectroVision lists `spec
 
 - **Complete.** Every issue is `done`. Age is the newest `ledger[].at`, or the `spec.json` mtime if the ledger is empty. These move without asking.
 - **No issues.** The spec is waiting on `/to-issues`. Never touched.
-- **Partial.** Some issue is not `done`. Older than `--age` means it may be abandoned, or finished with its last steps (`quality-review`, `deslop`, `ship-pr`) never cleaned up. Ask the user per spec.
+- **Partial.** Some issue is not `done`. Older than `--age` means it may be abandoned, or finished with its last steps (`correctness-review`, `quality-review`, `prune-tests`, `deslop`, `react-doctor`, `ship-pr` or `ship-mr`) never cleaned up. Ask the user per spec.
 - A spec with a running `loop.sh` is skipped.
 
 ## Steps

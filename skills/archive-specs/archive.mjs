@@ -19,7 +19,7 @@ const flag = (name, fallback) => {
 const age = Number(flag('--age', '1'))
 const specsDir = path.resolve(flag('--specs', 'specs'))
 const DAY = 86_400_000
-const WRAP_UP = new Set(['quality-review', 'deslop', 'ship-pr'])
+const WRAP_UP = new Set(['correctness-review', 'quality-review', 'prune-tests', 'deslop', 'react-doctor', 'ship-pr', 'ship-mr'])
 
 const die = (msg) => { console.error(msg); process.exit(1) }
 if (!Number.isFinite(age) || age < 0) die(`--age must be a number of days, got ${age}`)

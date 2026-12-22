@@ -94,41 +94,171 @@ Use `"body": null` when the criteria genuinely say everything and there's no rat
   - An issue that changes what a user sees needs a **runtime gate** in its `verification` (the repo's smoke or end-to-end check), not only unit tests and a typecheck.
 - `verification` — shell commands specific to this issue, executed by the loop after the effort-level `verification` under the same gate. Whenever a criterion says tests exist or behavior holds, name the command that proves it (`npm test -- src/vorp.spec.ts`) — a deterministic check beats a model reading a diff. Commands must be real and runnable from the repo root; when the criteria name a test file the issue itself creates, the command must still exit non-zero before that file exists (most runners fail on a missing named file, which is what you want). Omit the field when the effort-level commands already cover the issue.
 - `files` — the paths to start from.
-- `model` — `"haiku"`, `"sonnet"`, `"opus"`, or `"fable"`; it overrides the model `loop.sh` was launched with, for that iteration only. **Decide it for every issue, unprompted** (the user had to ask "do any of these need opus?" on four efforts in a row): set `"opus"` on each issue that carries design risk — the ones you ordered early, and any touching locking or lock order, concurrency, a schema or data migration, security or an auth / share boundary, money, a cross-module refactor, or a quality-review / ship-pr gate. Mechanical, well-specified edits may take `haiku`. Leave it off where the run's default fits. In your reply, list the issues you pinned to `opus` with one reason each, so the user can veto rather than ask.
+- `model` — `"haiku"`, `"sonnet"`, `"opus"`, or `"fable"`; it overrides the model `loop.sh` was launched with, for that iteration only. **Decide it for every issue, unprompted** (the user had to ask "do any of these need opus?" on four efforts in a row): set `"opus"` on each issue that carries design risk — the ones you ordered early, and any touching locking or lock order, concurrency, a schema or data migration, security or an auth / share boundary, money, a cross-module refactor, or a closing issue from §6 or §6a. Mechanical, well-specified edits may take `haiku`. Leave it off where the run's default fits. In your reply, list the issues you pinned to `opus` with one reason each, so the user can veto rather than ask.
 
-### 6. Append the final quality-review issue
+### 6. Append the two review issues
 
-Unless the user opts out, or the effort has only one issue, the **last** issue in the array is a code-quality review of the whole run:
+After every build issue come two reviews of the whole run: `correctness-review` finds and fixes defects, then `quality-review` restructures. They are separate because their criteria conflict: one exists to change wrong behavior, the other to preserve behavior. Correctness goes first so that its new tests protect the restructuring. Skip them if the user opts out. For an effort with only one build issue, add `correctness-review` and leave out `quality-review`.
+
+Only closing issues follow the reviews: prune-tests, deslop, react-doctor when §6b calls for it, and ship-pr or ship-mr, plus any others the repo's specs convention adds (read `specs/README.md` or its equivalent).
 
 ```json
-{
-  "id": "quality-review",
-  "title": "Post-run code quality review of this effort",
-  "status": "ready",
-  "blocked_by": ["<every other issue id>"],
-  "body": "issues/quality-review.md",
-  "model": "opus",
-  "criteria": [
-    "Every change in the diff is a restructuring: no new features, and no behavior change that an existing test asserts",
-    "No test assertions were weakened, skipped, or deleted"
-  ]
-}
+[
+  {
+    "id": "correctness-review",
+    "title": "Find and fix defects across this effort",
+    "status": "ready",
+    "blocked_by": ["<every build issue id>"],
+    "body": "issues/correctness-review.md",
+    "model": "opus",
+    "criteria": [
+      "Every behavior change in the diff fixes a defect or an unmet requirement in this effort's work, and the diff adds or extends a test that covers it",
+      "No new features and no restructuring beyond what a fix needs",
+      "An existing test assertion changes only where it asserted the defect being fixed; none is skipped, loosened or deleted"
+    ]
+  },
+  {
+    "id": "quality-review",
+    "title": "Post-run code quality review of this effort",
+    "status": "ready",
+    "blocked_by": ["correctness-review"],
+    "body": "issues/quality-review.md",
+    "model": "opus",
+    "criteria": [
+      "Every change in the diff is a restructuring with no new features and no behavior change that an existing test asserts, or fixes a defect this effort introduced and adds a test that covers the fix",
+      "No test assertions were weakened, skipped, or deleted"
+    ]
+  }
+]
 ```
 
-- `blocked_by` lists **every other id** — this is the one issue where a total edge set is correct, so it runs exactly once, after everything.
-- `model: "opus"` is the default here: ambitious restructuring always earns a stronger model than the run's default. Honor a user's different choice.
+- `correctness-review`'s `blocked_by` lists **every build issue**. This is the one issue where a total edge set is correct, so the reviews run exactly once, after all the build work.
+- `model: "opus"` is the default for both: finding defects across issues and ambitious restructuring each earn a stronger model than the run's default. Honor a user's different choice.
 - Keep the criteria falsifiable, as above — "code quality improved" is exactly the unfalsifiable criterion this skill bans, and the loop's judge would have nothing to check.
 - Criteria must also be *visible to the judge*, which sees one flattened diff: commit boundaries, commit messages, and anything under gitignored `specs/` (including `## Comments`) never appear in it. Conventions like one-commit-per-restructuring or recording skipped findings belong in the body's instructions, not in `criteria`.
 
-Body (`issues/quality-review.md`): instruct the implementer to review the effort's *whole* diff — the ledger in its prompt lists each completed issue's short commit SHA; the range is from the parent of the first ledger commit to HEAD. If the `thermo-nuclear-code-quality-review` skill is available, invoke it and adapt it to that local diff (skip its GitLab MR-fetching steps; the review standards apply unchanged). Otherwise carry its core stance inline in the body: be ambitious about structural simplification, hunt for "code judo" moves that make whole branches or layers disappear, preserve behavior exactly, and treat any file crossing 1k lines as a smell.
+Body (`issues/correctness-review.md`): under `## Before you start`, tell the implementer to read `~/.claude/skills/to-issues/resources/correctness-review.md` in full and follow it. Don't paraphrase the rubric. Then name what is risky in *this* effort: the seams between its issues, the callers outside the diff, existing production data that it touches, and the invariants that would hurt most if broken. Say that these are starting points, not the whole review. If nothing needs fixing, the implementer commits with `--allow-empty`, as §6a describes. End with an empty `## Comments`.
 
-The body must also instruct three closing duties the criteria can't carry (see the judge-visibility bullet above): keep each restructuring in its own commit whose message references quality-review; record findings judged not worth a code change under this issue's `## Comments`; and read `<spec-dir>/NOTES.md` plus every issue's `## Comments` and `attempts`, and promote each lesson that is true of the repo beyond this effort. NOTES.md lives in a gitignored directory and dies with the spec; anything left unpromoted is relearned at full price by the next effort. Promote each lesson at the highest level that works, the order the `correct` skill uses:
+Body (`issues/quality-review.md`): instruct the implementer to review the effort's *whole* diff — the ledger in its prompt lists each completed issue's short commit SHA; the range is from the parent of the first ledger commit to HEAD. Tell it to **read the file** `~/.claude/skills/thermo-nuclear-code-quality-review/SKILL.md` and apply its standards to that diff. The skill is user-invoke only, so the Skill tool can't load it and the agent will wrongly conclude that it isn't installed. Carry its core stance inline too, in case the file is missing: be ambitious about structural simplification, hunt for "code judo" moves that make whole branches or layers disappear, preserve behavior exactly, and treat any file crossing 1k lines as a smell.
+
+The body must also add these rules, which that file lacks:
+
+- The repo's documented standards (`CLAUDE.md`, `AGENTS.md`, ADRs) override the rubric where they disagree.
+- Delete before you restructure: dead code, unused options, an abstraction with one implementation, a helper that the repo, the standard library or an installed dependency already has.
+- Split a file or function by job, never only to get under a line count. A file crossing 1k lines is a reason to look, not a finding.
+- Fix a defect only if this effort introduced it, with a test that fails without the fix, in its own commit. Record any other defect under `## Comments`.
+
+The body must also instruct three closing duties the criteria can't carry (see the judge-visibility bullet above): keep each change in its own commit whose message references quality-review; record findings judged not worth a code change under this issue's `## Comments`; and read `<spec-dir>/NOTES.md` plus every issue's `## Comments` and `attempts`, and promote each lesson that is true of the repo beyond this effort. NOTES.md lives in a gitignored directory and dies with the spec; anything left unpromoted is relearned at full price by the next effort. Promote each lesson at the highest level that works, the order the `correct` skill uses:
    1. **Architecture**: make the mistake impossible (one owner, the wrong import fails, one source of truth).
    2. **Types**: make the bad state unrepresentable.
    3. **A lint or test whose failure names the fix** (for example a rule in the repo's existing guard test, if it has one). Prove it fails on the mistake this effort actually made.
    4. **A line in the repo's CLAUDE.md, or AGENTS.md if that is the repo's convention**, only for judgment calls and facts nothing can check (build quirks, required env vars). Every line there is read by every future iteration, so keep it to one line, and when an existing line covers the lesson, edit that line rather than adding a second.
 
    Record under `## Comments` which level each lesson went to, and why a higher one didn't work. End with the standard `## Comments` heading.
+
+### 6a. Append the fixed closing issues
+
+Every effort ends with these, in this order, each blocked by the one before. Add them without asking, even when the repo's specs convention doesn't list them. When the effort has no `quality-review`, block `prune-tests` on `correctness-review`, or on every build issue if there are no reviews.
+
+1. `prune-tests`
+2. `deslop`
+3. `react-doctor`, only when §6b calls for it
+4. `ship-pr` when `origin` is on GitHub, `ship-mr` when it is on GitLab. If the host name doesn't say, `.gitlab-ci.yml` means GitLab. With no remote, leave the ship issue out and say so in the report.
+
+`loop.sh` rejects a DONE that has no commit. Tell each of these bodies: if there is nothing to change, record that under `## Comments` and run `git commit --allow-empty` with a message that names the issue. Never invent a change to have something to commit.
+
+```json
+[
+  {
+    "id": "prune-tests",
+    "title": "Prune the effort's tests that guard no behavior",
+    "status": "ready",
+    "blocked_by": ["quality-review"],
+    "body": "issues/prune-tests.md",
+    "model": "opus",
+    "criteria": [
+      "The diff touches only test files, plus production code that only a deleted test used",
+      "This issue calls for deleting tests: each one removed copies a test that remains, could not fail on any code change, asserts that removed code stays gone, or asserts how the code works inside",
+      "No test is skipped or loosened: a test is kept, rewritten against the behavior it guards, or deleted"
+    ]
+  },
+  {
+    "id": "deslop",
+    "title": "Deslop the effort's diff",
+    "status": "ready",
+    "blocked_by": ["prune-tests"],
+    "body": "issues/deslop.md",
+    "model": "opus",
+    "criteria": [
+      "Every change rewords or removes a comment, doc line or redundant UI copy, or simplifies code without changing behavior",
+      "No control, column, status or data value is added to or removed from the UI",
+      "No test assertions were weakened, skipped, or deleted"
+    ]
+  },
+  {
+    "id": "ship-pr",
+    "title": "Push the branch and open the PR",
+    "status": "ready",
+    "blocked_by": ["deslop"],
+    "body": "issues/ship-pr.md",
+    "model": "opus",
+    "criteria": [
+      "The branch is pushed at HEAD and has a PR whose body has a `Check after merge` section"
+    ],
+    "verification": [
+      "git fetch -q origin <branch> && test \"$(git rev-parse HEAD)\" = \"$(git rev-parse FETCH_HEAD)\"",
+      "gh pr view <branch> --json state --jq .state | grep -qxE 'OPEN|MERGED'",
+      "gh pr view <branch> --json body --jq .body | grep -q 'Check after merge'"
+    ]
+  }
+]
+```
+
+For `ship-mr`, change the id, title, body path and wording to match, and replace the two `gh` commands with:
+
+```bash
+glab mr view <branch> --output json | jq -r .state | grep -qxE 'opened|merged'
+glab mr view <branch> --output json | jq -r .description | grep -q 'Check after merge'
+```
+
+Write the real branch name into the commands.
+
+Bodies, each with `## Before you start` and an empty `## Comments`:
+
+- **`issues/prune-tests.md`**. Read `~/.claude/skills/prune-tests/SKILL.md` and follow it. The scope is the tests this branch added or changed (`git diff <default-branch>...HEAD`); in a file that predates the branch, touch only the branch's tests. When a bad test is the only guard of a behavior that an issue's criteria name, rewrite it against that behavior. List each test deleted or rewritten under `## Comments`, with a one-line reason.
+- **`issues/deslop.md`**. Read `~/.claude/skills/deslop/SKILL.md` and follow it. The scope is the lines this branch introduced. Leave test fixtures, model prompts and strings that other code matches on alone. Leave test deletion to `prune-tests`. Record under `## Comments` any UI element that the interface copy rules would delete but the criteria protect.
+- **`issues/ship-pr.md`** or **`issues/ship-mr.md`**. Update any roadmap or changelog the repo keeps and commit it, then push without force and open the PR or MR into the default branch. Its body covers what changed by area, migrations and new environment variables, what was left out, and a `Check after merge` section with what no automated run could check. Take those from `<spec-dir>/NOTES.md` and every issue's `## Comments`, including each defect that a review left unproven or unfixed. Report BLOCKED when the current branch is the default branch. Never merge or deploy.
+
+### 6b. Decide whether to append a react-doctor issue
+
+Add a `react-doctor` issue only when both of these hold, and decide it yourself without asking:
+
+1. **CI runs React Doctor.** Search the CI config for it: `grep -rliE 'react-doctor|millionco/react-doctor' .github/workflows .gitlab-ci.yml .circleci 2>/dev/null`. Only a CI job counts. A `react-doctor` script in `package.json` alone does not, because then nothing on the pull request enforces a score.
+2. **The effort touches React code.** At least one issue's `files` or body names a `.tsx` or `.jsx` file, or a component, route or hook. If the effort is all server code, migrations, scripts or docs, leave the issue out. React Doctor also flags server files that live inside a React app, but a server-only effort has no React findings to fix.
+
+Place it after `deslop` and before the ship issue: React Doctor runs on the final code, after the restructuring and the wording changes. Set its `blocked_by` to `deslop`, and put `react-doctor` into the ship issue's `blocked_by` in place of `deslop`.
+
+```json
+{
+  "id": "react-doctor",
+  "title": "Bring React Doctor to 100 / 100",
+  "status": "ready",
+  "blocked_by": ["deslop"],
+  "body": "issues/react-doctor.md",
+  "criteria": [
+    "Every change in the diff fixes a React Doctor finding or suppresses one with a reason, with no behavior change that an existing test asserts",
+    "No test assertions were weakened, skipped, or deleted"
+  ],
+  "verification": ["<the repo's local scan> 2>&1 | grep -q 'Score: 100 / 100'"]
+}
+```
+
+- For the local scan, use the repo's `react-doctor` package script if there is one (`pnpm react-doctor`). Otherwise use `npx react-doctor@<the version CI pins>` with CI's flags. Run it once while you plan, and check that its output prints the `Score:` line the verification greps for.
+- Leave `model` off unless the scan already reports high-complexity or giant-component findings in files the effort will touch. Splitting a component changes its structure, so pin `opus` in that case.
+
+Body (`issues/react-doctor.md`): run the scan, then fix each finding. Split a complex or giant component by what each part does, and run independent awaits together with `Promise.all`. A false positive gets a `react-doctor-disable-next-line <rule> -- <reason>` comment, written the way the repo already writes them (grep for an existing one). Never suppress a finding that the code could fix. After a split, re-run the typecheck and the tests that cover the touched pages. Record each suppression and why under `## Comments`.
+
+If you leave the issue out, say why in the report: CI doesn't run React Doctor, or the effort touches no React code.
 
 ### 7. Validate
 
@@ -140,7 +270,7 @@ This checks ids are unique, blockers resolve, criteria exist, statuses are legal
 
 ### 8. Report
 
-Show the user the board, name the starting frontier (everything with no blockers), and tell them to run:
+Show the user the board and name the starting frontier (everything with no blockers). Name the review and closing issues you added, and say whether react-doctor is one of them and why. Then tell them to run:
 
 ```bash
 ~/.claude/scripts/loop.sh <spec-dir>
@@ -150,7 +280,7 @@ Show the user the board, name the starting frontier (everything with no blockers
 
 Never touch `status` on issues that are `done` or `claimed`, and never touch `ledger` — that's execution state and rewriting it loses the record of what was built. Add new issues to the array in the position their priority warrants, and only edit the `criteria` or `body` of issues still `ready`. The one sanctioned exception, for an issue that's stuck rather than merely in flight, is the replan flow below.
 
-**Maintain the quality-review issue's total edge set.** Any issue you add — including issues created by splitting one under `--replan` — must also be appended to `quality-review`'s `blocked_by`, or the review runs before the effort is actually finished.
+**Maintain the first review's total edge set.** That is `correctness-review`, or `quality-review` in a spec written before the two were split. Any issue you add — including issues created by splitting one under `--replan` — must also be appended to that review's `blocked_by`, or the review runs before the effort is actually finished. If an added issue brings React code into an effort that had none, and CI runs React Doctor, add the react-doctor issue as §6b describes.
 
 ## Replanning a stuck issue (--replan)
 

@@ -577,10 +577,10 @@ lint_spec() {
           | select(test("\\blive\\b|third[- ]party|external (service|api)|gateway"; "i"))
           | select(test("record"; "i") | not)
           | "\($i.id): criterion depends on a live service but accepts no recorded failure: \"\(.[0:90])\""),
-        # The review must run after every other issue, including ones added
-        # later by a replan. Issues downstream of it (ship-pr) are exempt.
-        ($is | map(select(.id == "quality-review"))[0] // empty | . as $q
-          | ["quality-review"]
+        # The first review must run after every other issue, including ones
+        # added later by a replan. Issues downstream of it (ship-pr) are exempt.
+        ($is | map(select(.id == "correctness-review" or .id == "quality-review"))[0] // empty | . as $q
+          | [$q.id]
           | until(. as $after
                   | ($is | map(select(any((.blocked_by // [])[]; . as $b | $after | index($b))) | .id)
                      - $after) == [];
@@ -589,7 +589,7 @@ lint_spec() {
                      - $after)) as $after
           | ($is | map(.id) - $after - ($q.blocked_by // [])) as $missing
           | select($missing | length > 0)
-          | "quality-review: not blocked by \($missing | join(", "))")
+          | "\($q.id): not blocked by \($missing | join(", "))")
       ] | .[]
   ' "$SPEC")
 
