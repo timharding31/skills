@@ -91,10 +91,10 @@ Use `"body": null` when the criteria genuinely say everything and there's no rat
 - `criteria` — observable conditions, each checkable by running something or reading the resulting code. "Replacement level shifts with superflex" is checkable. "Code is clean" is not. Criteria are also what the post-verification diff review judges against, so write each one to be checkable by reading the diff and running the verification commands — not by trusting the implementer's stated intent.
   - A criterion that depends on a **live external service** (a model gateway, a third-party API, a live eval) must say that a recorded failure satisfies it (what was printed, the attempts, the wall clock), and where it is recorded. "Both X and Y succeed live" stalls the run the night that service is down, because the judge reads only the diff against the criteria and ignores anything said in Comments. `loop.sh --check` warns on a ready criterion that mentions a live service and no recorded failure.
   - A criterion about **remote state** (a branch pushed at HEAD, an open PR, what its body says) never shows in a diff. Back every such fact with its own `verification` command; the judge is told those commands passed (`test "$(gh pr view <branch> --json state --jq .state)" = OPEN`, `gh pr view <branch> --json body --jq .body | grep -q 'React Doctor'`). Keep the criterion to exactly what the commands prove: anything a command doesn't check, the judge has to take on trust.
-  - An issue that changes what a user sees needs a **runtime gate** in its `verification` (the repo's smoke or end-to-end check), not only unit tests and a typecheck.
+  - An issue that changes what a user sees needs a **runtime gate** (the repo's smoke or end-to-end check), not only unit tests and a typecheck. When the effort-level `verification` runs the whole suite, that is the gate: don't repeat it here, because the implementer runs every command listed on the issue and the loop then runs them all again. Name at most the one smoke file that covers the change.
 - `verification` — shell commands specific to this issue, executed by the loop after the effort-level `verification` under the same gate. Whenever a criterion says tests exist or behavior holds, name the command that proves it (`npm test -- src/vorp.spec.ts`) — a deterministic check beats a model reading a diff. Commands must be real and runnable from the repo root; when the criteria name a test file the issue itself creates, the command must still exit non-zero before that file exists (most runners fail on a missing named file, which is what you want). Omit the field when the effort-level commands already cover the issue.
 - `files` — the paths to start from.
-- `model` — `"haiku"`, `"sonnet"`, `"opus"`, or `"fable"`; it overrides the model `loop.sh` was launched with, for that iteration only. **Decide it for every issue, unprompted** (the user had to ask "do any of these need opus?" on four efforts in a row): set `"opus"` on each issue that carries design risk — the ones you ordered early, and any touching locking or lock order, concurrency, a schema or data migration, security or an auth / share boundary, money, a cross-module refactor, or a closing issue from §6 or §6a. Mechanical, well-specified edits may take `haiku`. Leave it off where the run's default fits. In your reply, list the issues you pinned to `opus` with one reason each, so the user can veto rather than ask.
+- `model` — `"haiku"`, `"sonnet"`, `"opus"`, or `"fable"`; it overrides the model `loop.sh` was launched with, for that iteration only. **Decide it for every issue, unprompted** (the user had to ask "do any of these need opus?" on four efforts in a row): set `"opus"` only where a wrong design decision would be expensive to undo: locking or lock order, concurrency, a schema or data migration, security or an auth / share boundary, money, a cross-module refactor, an algorithm the spec leaves open, and the two reviews from §6. Being early in the order, large, or in a file near one of these is not a reason. Leave it off everywhere else, so the issue runs on the run's default, Sonnet. The closing issues from §6a take `"sonnet"`. Mechanical, well-specified edits may take `haiku`. In your reply, list the issues you pinned to `opus` with one reason each, so the user can veto rather than ask.
 
 ### 6. Append the two review issues
 
@@ -176,7 +176,7 @@ Every effort ends with these, in this order, each blocked by the one before. Add
     "status": "ready",
     "blocked_by": ["quality-review"],
     "body": "issues/prune-tests.md",
-    "model": "opus",
+    "model": "sonnet",
     "criteria": [
       "The diff touches only test files, plus production code that only a deleted test used",
       "This issue calls for deleting tests: each one removed copies a test that remains, could not fail on any code change, asserts that removed code stays gone, or asserts how the code works inside",
@@ -189,7 +189,7 @@ Every effort ends with these, in this order, each blocked by the one before. Add
     "status": "ready",
     "blocked_by": ["prune-tests"],
     "body": "issues/deslop.md",
-    "model": "opus",
+    "model": "sonnet",
     "criteria": [
       "Every change rewords or removes a comment, doc line or redundant UI copy, or simplifies code without changing behavior",
       "No control, column, status or data value is added to or removed from the UI",
@@ -202,7 +202,7 @@ Every effort ends with these, in this order, each blocked by the one before. Add
     "status": "ready",
     "blocked_by": ["deslop"],
     "body": "issues/ship-pr.md",
-    "model": "opus",
+    "model": "sonnet",
     "criteria": [
       "The branch is pushed at HEAD and has a PR whose body has a `Check after merge` section"
     ],
@@ -274,7 +274,7 @@ This checks ids are unique, blockers resolve, criteria exist, statuses are legal
 Show the user the board and name the starting frontier (everything with no blockers). Name the review and closing issues you added, and say whether react-doctor is one of them and why. Then tell them to run:
 
 ```bash
-~/.claude/scripts/loop.sh <spec-dir>
+~/.claude/scripts/loop.sh <spec-dir> --model sonnet
 ```
 
 ## Re-running on a spec that's already in flight

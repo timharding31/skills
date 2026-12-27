@@ -973,11 +973,12 @@ issue_block() { # $1 id
       ($i.criteria[] | "- " + .),
       (if (($i.files // []) | length) > 0 then
          "", "Start from: " + ($i.files | join(", ")) else empty end),
-      (((.verification // []) + ($i.verification // [])) as $checks
-       | if ($checks | length) > 0 then
-         "", "Must pass before you finish: " + ($checks | join(" && ")),
-         "The loop runs these itself after you report done; promising DONE while",
-         "they fail does not complete the ticket." else empty end),
+      (if (($i.verification // []) | length) > 0 then
+         "", "Run before you finish: " + ($i.verification | join(" && ")) else empty end),
+      (if ((.verification // []) | length) > 0 then
+         "", "The loop runs these itself after you report done: " + (.verification | join(" && ")) else empty end),
+      (if (((.verification // []) + ($i.verification // [])) | length) > 0 then
+         "Promising DONE while any of these commands fails does not complete the ticket." else empty end),
       (if ((($i.attempts // []) | length) > 0) then
          "",
          "This ticket has been attempted before and did not complete:",
@@ -1088,8 +1089,12 @@ conflict with the invariants or you need provenance."
   local -a rules=(
     "Implement ONLY this ticket. The effort's other tickets are deliberately not
    shown to you; do not go looking for them, and do not build ahead."
-    "Run the verification commands above, plus this repo's type checks, before
-   you finish. Report failures rather than working around them."
+    "Before you finish, run this ticket's own commands above, the type checks,
+   lint and format checks, and the tests that cover what you changed. Do not
+   run a full test, smoke or end-to-end suite: the loop runs those after your
+   DONE. In a smoke or end-to-end suite, run only the files that cover your
+   change. If an earlier attempt failed on a command, run that command too.
+   Report failures rather than working around them."
     "Never weaken, skip, or delete an existing test to get to green. When this
    ticket legitimately changes behavior a test asserts, update the test and say
    why in the commit message; otherwise a failing test is a failure to report,
@@ -1106,8 +1111,7 @@ conflict with the invariants or you need provenance."
   rules+=("Run every command in the foreground (use a long timeout if needed), never
    in the background. This session is headless: a background task's completion
    notice never arrives, so a turn that ends waiting for one ends the iteration
-   with no promise. Run the checks this ticket needs; the loop runs the full
-   verification gate itself after your DONE.")
+   with no promise.")
   rules+=("Commit your work, referencing the ticket id \"$id\" in the message.")
   rules+=("Do NOT edit $SPEC. The loop owns issue status and the ledger, snapshots
    the file before you start, and reverts any change you make to it — an edited
