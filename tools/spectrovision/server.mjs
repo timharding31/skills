@@ -238,6 +238,7 @@ async function specSummaries () {
       slug,
       dir,
       title: (spec && spec.title) || slug,
+      after: (spec && spec.after) || [],
       broken: !spec,
       total: list.length,
       done: list.filter((i) => i.status === 'done').length,
@@ -246,7 +247,22 @@ async function specSummaries () {
       run: await runningState(dir),
     })
   }
-  return out
+  return inOrder(out)
+}
+
+// Each spec follows the ones that its `after` names; otherwise by slug.
+function inOrder (specs) {
+  const bySlug = new Map(specs.map((s) => [s.slug, s]))
+  const placed = new Set()
+  const visit = (s) => {
+    if (!s || placed.has(s)) return
+    placed.add(s)
+    s.after.forEach((slug) => visit(bySlug.get(slug)))
+    ordered.push(s)
+  }
+  const ordered = []
+  specs.forEach(visit)
+  return ordered
 }
 
 async function buildPayload (slug) {
