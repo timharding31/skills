@@ -5,7 +5,7 @@
   "description": "One unit of planned work: durable context, plus an optional ordered list of issues. Written by /to-spec (without issues), populated by /to-issues, executed one issue per iteration by loop.sh. Everything here is written once and read many times, so every field is chosen for what a fresh agent needs in a context window that contains nothing else.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "slug", "title", "summary", "invariants"],
+  "required": ["schema_version", "slug", "title", "after", "summary", "invariants"],
   "properties": {
     "schema_version": {
       "type": "integer",
@@ -19,6 +19,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Human-readable name for the effort."
+    },
+    "after": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/slug" },
+      "description": "Slugs of the specs in this repo that must merge before this one starts, or an empty list when it can start at any time. Not injected. The spec runner holds the spec back until they have merged. An archived spec counts as merged, so its slug can stay."
     },
     "summary": {
       "type": "string",

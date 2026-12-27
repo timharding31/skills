@@ -41,6 +41,8 @@ The body file carries **no** status line, **no** blocked-by line, and **no** che
 
 Including `context`, and `<spec-dir>/context.md` when present — both exist for this moment. Note the `invariants`: they're injected into every issue's prompt, so never restate them in a body.
 
+Check `after`, the slugs of the specs that must merge before this one starts. A spec written before the field existed has none, so add it: take the order from the spec's prose and the repo's roadmap, compare it with the other open specs, and write `[]` when nothing has to come first. The rules are under `after` in [`/to-spec`](../to-spec/SKILL.md). Correct a value that the code shows is wrong. An unmerged predecessor does not stop you from writing issues, but say in the report that its result may change them.
+
 ### 2. Ground the slices in the code
 
 Use the Agent tool with `subagent_type=Explore` to check where each slice would actually land. An issue whose `files` are wrong costs the implementing agent a discovery phase you were supposed to save it.
@@ -271,7 +273,7 @@ This checks ids are unique, blockers resolve, criteria exist, statuses are legal
 
 ### 8. Report
 
-Show the user the board and name the starting frontier (everything with no blockers). Name the review and closing issues you added, and say whether react-doctor is one of them and why. Then tell them to run:
+Show the user the board and name the starting frontier (everything with no blockers). Say which specs must merge before this one starts, or that it can start at any time. Name the review and closing issues you added, and say whether react-doctor is one of them and why. Then tell them to run:
 
 ```bash
 ~/.claude/scripts/loop.sh <spec-dir> --model sonnet

@@ -21,7 +21,7 @@ Fields split three ways: injected into **every** loop iteration, available **on 
 | --- | --- | --- |
 | `title`, `summary` | `<spec-dir>/context.md` | `context` (short background) |
 | `invariants` | `<spec-dir>/attempts/*.log` | `open_questions` |
-| `out_of_scope` | | |
+| `out_of_scope` | | `after` (also read by the spec runner) |
 | `verification` | | |
 | `ledger` (grows as work completes) | | |
 | tail of `<spec-dir>/NOTES.md` | | |
@@ -67,6 +67,14 @@ Field by field:
 
 **`summary`** — what changes and why, 1–3 sentences. This is repeated into every iteration; every word costs.
 
+**`after`** — the slugs of the specs in this repo that must merge before this one starts, or `[]` when it can start at any time. Always write it: the spec runner reads the order from this field and holds a spec back until the ones before it have merged. An order that is only in an invariant, `context.md` or a roadmap is invisible to it.
+
+- Compare this effort with every open spec: `specs/*/spec.json` on the default branch, and the spec on each unmerged branch. Leave out `specs/archive/`.
+- Name a spec only when this one builds on its result, or when both change the same code and the second would have to be redone. A false entry holds up work that could run now.
+- List direct predecessors only. The runner follows the chain.
+- When an existing spec must now wait for this one, add this slug to that spec's `after`. Never create a cycle: specs that wait for each other can never start.
+- When you write several specs at once, set `after` on each of them.
+
 **`invariants`** — rules that hold for *every* issue in the effort. This is the highest-leverage field in the file. Write them as absolutes an implementer could violate:
 
 - Good: `"Sleeper player_id is the canonical player PK; never key on name."`
@@ -96,7 +104,7 @@ If a JSON Schema validator is available (`check-jsonschema`, `ajv`, `python3 -m 
 
 ### 6. Report
 
-Tell the user where the spec landed, summarise the invariants and what you put out of scope, surface any `open_questions`, and tell them the next step is `/to-issues <spec-dir>`.
+Tell the user where the spec landed, say which specs it comes after and why (or that it can start at any time), summarise the invariants and what you put out of scope, surface any `open_questions`, and tell them the next step is `/to-issues <spec-dir>`.
 
 ## Anti-patterns
 
