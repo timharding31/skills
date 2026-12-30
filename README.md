@@ -15,7 +15,7 @@ Only these paths are tracked; everything else in `~/.claude` (sessions, caches, 
 
 This is the backbone of how I take an idea to shipped, agent-implemented code.
 
-1. **[`/grill-me`](skills/grill-me)** — Interview me relentlessly about a plan or design until we reach shared understanding. Walks each branch of the decision tree one question at a time, proposing a recommended answer, and explores the codebase instead of asking when the answer is discoverable there. Use this to stress-test an idea before any spec gets written.
+1. **[`/grill-me`](skills/grill-me)** — Interview me relentlessly about a plan or design until we reach verified shared understanding. Walks each branch of the decision tree one question at a time, proposes a recommended answer with its trade-off, explores the codebase instead of asking when the answer is discoverable there, builds quick throwaway variants when words could hide a mismatch, and ends with a concrete read-back before any spec gets written.
 
 2. **[`/to-spec`](skills/to-spec)** — Turns the resulting conversation (or a rough request, or a pile of research) into a structured `spec.json`: the durable context for one effort. Captures `summary`, `invariants`, `out_of_scope`, and `verification` — the fields re-injected into every future iteration — and writes long-form background (research, provenance, rejected alternatives) to a sibling `context.md` that a loop iteration can read on demand instead of carrying in full. Deliberately stops short of writing issues.
 
